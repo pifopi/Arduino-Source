@@ -1,0 +1,14 @@
+﻿{
+    "Audio": {
+        "InputSourceType": "InputSource_Device",
+        "InputSource_Device": "{0.0.1.00000000}.{6b9ccba3-2168-402f-afca-53228abab3db}"
+    },
+    "Controller": {
+        "Interface": "Serial: PABotBase2",
+        "Serial: PABotBase2": "COM7"
+    },
+    "Video": {
+        "Camera": "\\\\?\\usb#vid_298f&pid_1996&mi_00#6&b3d56b2&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global",
+        "SourceType": "Camera"
+    }
+}
