@@ -66,6 +66,31 @@ std::vector<std::string> DeviceDropdownAliases::make_header() const{
 }
 
 std::optional<std::string> DeviceDropdownAliases::lookup(DeviceAliasType category, const std::string& device_id) const{
+    if (device_id == "COM5"){
+        return "Controller 1";
+    }else if (device_id == "COM8"){
+        return "Controller 2";
+    }else if (device_id == "COM7"){
+        return "Controller 3";
+    }else if (device_id == R"(\\?\usb#vid_298f&pid_1996&mi_00#6&1df70757&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\global)"){
+        return "ShadowCast Video 1";
+    }
+    else if (device_id == R"(\\?\usb#vid_298f&pid_1996&mi_00#6&341e7014&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\global)"){
+        return "ShadowCast Video 2";
+    }
+    else if (device_id == R"(\\?\usb#vid_298f&pid_1996&mi_00#6&b3d56b2&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\global)"){
+        return "ShadowCast Video 3";
+    }
+    else if (device_id == R"({0.0.1.00000000}.{89fc5001-3c59-41f7-98db-89148bf6b9ad})"){
+        return "ShadowCast Audio 1";
+    }
+    else if (device_id == R"({0.0.1.00000000}.{5ed0fcb5-842c-413f-b217-bb06c4990839})"){
+        return "ShadowCast Audio 2";
+    }
+    else if (device_id == R"({0.0.1.00000000}.{6b9ccba3-2168-402f-afca-53228abab3db})"){
+        return "ShadowCast Audio 3";
+    }
+
     std::optional<std::string> result;
     EditableTableOption::run_on_all_rows<DeviceAliasRow>([&](const DeviceAliasRow& row){
         if (row.category != category || std::string(row.device_id) != device_id){
