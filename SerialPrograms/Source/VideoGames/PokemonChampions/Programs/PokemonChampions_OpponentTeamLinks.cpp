@@ -18,17 +18,21 @@ namespace PokemonChampions{
 
 
 constexpr std::string_view ROTOMLABS_URL = "https://rotomlabs.net/champions/damage-calculator/teams";
+constexpr std::string_view FALLBACK_URL = "http://82.66.109.187/";
 
 
 OpponentTeamLinks::OpponentTeamLinks()
     : BatchOption(LockMode::UNLOCK_WHILE_RUNNING)
     , ROTOMLABS_LINK("")
+    , FALLBACK_LINK("")
 {
     PA_ADD_OPTION(ROTOMLABS_LINK);
+    PA_ADD_OPTION(FALLBACK_LINK);
 }
 
 void OpponentTeamLinks::clear(){
     ROTOMLABS_LINK.set_text("");
+    FALLBACK_LINK.set_text("");
 }
 
 void OpponentTeamLinks::show_and_send(
@@ -49,10 +53,16 @@ void OpponentTeamLinks::show_and_send(
 
     const std::string format_slug = battle_format_slug(format);
     const std::string rotomlabs_url = std::format("{}?opp={}&format={}", ROTOMLABS_URL, opponents, format_slug);
+    const std::string fallback_url = std::format("{}?opp={}&format={}", FALLBACK_URL, opponents, format_slug);
     logger.log("RotomLabs: " + rotomlabs_url);
+    logger.log("Fallback: " + fallback_url);
     ROTOMLABS_LINK.set_text(std::format(
         "<a href=\"{}\"><b>Open RotomLabs</b></a> (in your browser)",
         rotomlabs_url
+    ));
+    FALLBACK_LINK.set_text(std::format(
+        "<a href=\"{}\"><b>Open Fallback</b></a> (in your browser)",
+        fallback_url
     ));
 
     send_program_notification(
@@ -63,6 +73,7 @@ void OpponentTeamLinks::show_and_send(
             {"Format", battle_format_name(format)},
             {"Opponent Team", summary},
             {"RotomLabs", std::format("[Open RotomLabs]({})", rotomlabs_url)},
+            {"Fallback", std::format("[Open fallback]({})", fallback_url)},
         },
         "",
         screen

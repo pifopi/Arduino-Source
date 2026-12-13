@@ -42,6 +42,7 @@ public:
 
 private:
     StaticTextOption ROTOMLABS_LINK;
+    StaticTextOption FALLBACK_LINK;
 };
 
 

@@ -72,7 +72,7 @@ MatchLogger::MatchLogger()
         "<b>Save Training Frames:</b><br>"
         "Save the screen as PNG every 500 ms during the battle, to the debug folder. This takes a lot of disk space.",
         LockMode::LOCK_WHILE_RUNNING,
-        false
+        true
     )
     , NOTIFICATION_OPPONENT_TEAM("Opponent Team", true, false, ImageAttachmentMode::PNG)
     , NOTIFICATION_MATCH_LOG("Match Log", true, false)
@@ -82,6 +82,7 @@ MatchLogger::MatchLogger()
         &NOTIFICATION_ERROR_FATAL,
     })
 {
+    LANGUAGE.set(Language::English);
     PA_ADD_STATIC(LINKS);
     PA_ADD_OPTION(LANGUAGE);
     if (STATIC_GLOBALS.DEVELOPER_MODE){
