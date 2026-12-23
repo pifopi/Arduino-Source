@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <set>
 #include <string_view>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
@@ -13,6 +14,7 @@
 #include "Pokemon/Resources/Pokemon_PokemonForms.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "Tests/ImageUnitTest.h"
+#include "PokemonChampions_BattleFormatReader.h"
 #include "PokemonChampions_TeamPreviewReader.h"
 
 namespace PokemonAutomation{
@@ -105,6 +107,14 @@ std::array<std::string, TEAM_PREVIEW_SLOTS> read_opponent_team(
 }
 
 
+bool is_team_preview(Logger& logger, const ImageViewRGB32& screen){
+    if (read_battle_format(logger, screen) == BattleFormat::UNKNOWN){
+        return false;
+    }
+    const std::array<std::string, TEAM_PREVIEW_SLOTS> team = read_opponent_team(logger, screen);
+    return std::count(team.begin(), team.end(), "") <= (std::ptrdiff_t)TEAM_PREVIEW_SLOTS / 2;
+}
+
 std::string champions_form_display_name(const std::string& slug){
     if (slug.empty()){
         return "(unknown)";
@@ -186,6 +196,19 @@ void add_tests_TeamPreviewReader(UnitTestDatabase& database){
     database.add<Test_TeamPreviewReader>(
         "PokemonChampions/TeamPreviewReader/RankedSingles_9.png",
         std::array<std::string, TEAM_PREVIEW_SLOTS>{"latias", "grimmsnarl", "heracross", "blastoise", "goodra-hisui", "rotom-heat"}
+    );
+    //  With the arrows of the type matchups, and their tutorial.
+    database.add<Test_TeamPreviewReader>(
+        "PokemonChampions/TeamPreviewReader/RankedSingles_10.png",
+        std::array<std::string, TEAM_PREVIEW_SLOTS>{"metagross", "lucario", "primarina", "hippowdon", "latios", "corviknight"}
+    );
+    database.add<Test_TeamPreviewReader>(
+        "PokemonChampions/TeamPreviewReader/CompetitionDoubles_1.png",
+        std::array<std::string, TEAM_PREVIEW_SLOTS>{"gengar", "ditto", "staraptor", "kangaskhan", "garchomp", "gliscor"}
+    );
+    database.add<Test_TeamPreviewReader>(
+        "PokemonChampions/TeamPreviewReader/CompetitionDoubles_2.png",
+        std::array<std::string, TEAM_PREVIEW_SLOTS>{"pelipper", "tatsugiri-curly", "gengar", "archaludon", "rillaboom", "raichu"}
     );
 }
 
