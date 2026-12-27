@@ -57,6 +57,8 @@ const std::string MCP_TOOL_INSTRUCTIONS =
     "- run_controller_commands is refused while a program runs on the console, unless get_status "
     "says that the program allows controller commands. "
     "If the user wants you to take over, ask them to stop the program in SerialPrograms.\n"
+    "- start_program and stop_program start and stop the program of the open panel. "
+    "Only call them when the user asks for it: a program can control the Switch by itself.\n"
     "- Menus usually need a short press (80 ms) and 300 to 800 ms to animate. "
     "Walk by tilting a stick for a duration.\n"
     "- Switch controls: A confirms, B goes back, Home opens the Home menu.\n"
@@ -78,6 +80,14 @@ const Milliseconds MAX_INPUT_DURATION = 60s;
 
 //  The longest command string that run_controller_commands accepts.
 const size_t MAX_COMMAND_LENGTH = 100;
+
+//  How long start_program waits before it checks that the program still runs.
+//  A program that can't run, e.g. without a controller, stops right away.
+const Milliseconds PROGRAM_START_CHECK_DELAY = 500ms;
+
+//  How long stop_program waits for the program to stop, and how often it checks.
+const Milliseconds PROGRAM_STOP_TIMEOUT = 30s;
+const Milliseconds PROGRAM_STOP_CHECK_PERIOD = 50ms;
 
 //  run_controller_commands sends its next command once at most this much of
 //  the earlier ones is still queued ahead of the Switch.
@@ -154,6 +164,42 @@ uint64_t resolve_console_id(const JsonObject& arguments){
         throw std::runtime_error("Several consoles are open. Pass console_id; get_status lists them.");
     }
     return console_to_panel.begin()->first;
+}
+
+
+//  Given a tool's arguments, return the ID of the panel whose program to use:
+//  the "panel_id" argument, or the only open program panel if it is absent.
+//  Throw `std::runtime_error` if there is no such program, or if several are
+//  open and "panel_id" is absent.
+uint64_t resolve_program_panel_id(const JsonObject& arguments){
+    const std::map<uint64_t, PanelTrackingState> programs = PanelTracker::instance().all_programs();
+    if (arguments.get_value("panel_id") != nullptr){
+        uint64_t panel_id = (uint64_t)get_integer_argument(arguments, "panel_id");
+        if (!programs.contains(panel_id)){
+            throw std::runtime_error(std::format(
+                "No program panel has ID {}. Call get_status to see the open panels.", panel_id
+            ));
+        }
+        return panel_id;
+    }
+    if (programs.empty()){
+        throw std::runtime_error("No program is open. Ask the user to open one in SerialPrograms.");
+    }
+    if (programs.size() > 1){
+        throw std::runtime_error("Several programs are open. Pass panel_id; get_status lists them.");
+    }
+    return programs.begin()->first;
+}
+
+//  Given the ID of a program panel, return its state.
+//  Throw `std::runtime_error` if the panel was closed.
+PanelTrackingState get_program_state(uint64_t panel_id){
+    const std::map<uint64_t, PanelTrackingState> programs = PanelTracker::instance().all_programs();
+    auto iter = programs.find(panel_id);
+    if (iter == programs.end()){
+        throw std::runtime_error(std::format("Panel {} was closed.", panel_id));
+    }
+    return iter->second;
 }
 
 
@@ -510,6 +556,71 @@ void register_mcp_tools(
             tool_scope.wait_for(Milliseconds(get_integer_argument(arguments, "settle_ms")));
             result.content.emplace_back(take_screenshot(console_id, INPUT_TOOL_SCREENSHOT_WIDTH));
             return result;
+        }
+    );
+
+    const std::string program_panel_schema = R"({"type": "object", "properties": {
+        "panel_id": {
+            "type": "integer", "minimum": 1,
+            "description": "The panel of the program, from get_status. Omit it when only one program is open."
+        }
+    }, "additionalProperties": false})";
+
+    tools.add_tool(
+        "start_program",
+        "Start the program of the open panel, like its Start button does. "
+        "Only call this when the user asks for it: many programs control the Switch by themselves.",
+        parse_json(program_panel_schema),
+        [&tool_scope](const JsonValue& arguments_value){
+            const uint64_t panel_id = resolve_program_panel_id(arguments_value.to_object_throw());
+            const PanelTrackingState before = get_program_state(panel_id);
+            if (before.state != ProgramState::STOPPED){
+                throw std::runtime_error(std::format(
+                    "The program \"{}\" is already {}.", before.name, program_state_name(before.state)
+                ));
+            }
+            const std::string error = PanelTracker::instance().start_program(panel_id);
+            if (!error.empty()){
+                throw std::runtime_error(error);
+            }
+            tool_scope.wait_for(PROGRAM_START_CHECK_DELAY);
+            const ProgramState state = get_program_state(panel_id).state;
+            if (state != ProgramState::RUNNING){
+                throw std::runtime_error(std::format(
+                    "The program \"{}\" is {}: it didn't start, or it ended right away. Call get_logs to see why.",
+                    before.name, program_state_name(state)
+                ));
+            }
+            return McpToolResult::text(std::format("The program \"{}\" is running.", before.name));
+        }
+    );
+
+    tools.add_tool(
+        "stop_program",
+        "Stop the program of the open panel, like its Stop button does, and wait until it has stopped.",
+        parse_json(program_panel_schema),
+        [&tool_scope](const JsonValue& arguments_value){
+            const uint64_t panel_id = resolve_program_panel_id(arguments_value.to_object_throw());
+            const PanelTrackingState before = get_program_state(panel_id);
+            if (before.state != ProgramState::RUNNING){
+                throw std::runtime_error(std::format(
+                    "The program \"{}\" is already {}.", before.name, program_state_name(before.state)
+                ));
+            }
+            const std::string error = PanelTracker::instance().stop_program(panel_id);
+            if (!error.empty()){
+                throw std::runtime_error(error);
+            }
+            const WallClock deadline = current_time() + PROGRAM_STOP_TIMEOUT;
+            while (get_program_state(panel_id).state != ProgramState::STOPPED){
+                if (current_time() >= deadline){
+                    throw std::runtime_error(std::format(
+                        "The program \"{}\" is still stopping. Call get_status to see when it has stopped.", before.name
+                    ));
+                }
+                tool_scope.wait_for(PROGRAM_STOP_CHECK_PERIOD);
+            }
+            return McpToolResult::text(std::format("The program \"{}\" has stopped.", before.name));
         }
     );
 
